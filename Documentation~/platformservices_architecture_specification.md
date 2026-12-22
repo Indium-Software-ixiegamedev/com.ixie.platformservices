@@ -2,7 +2,7 @@
 
 ## 1. Purpose and Current Scope
 
-`PlatformServices` is the Unity-facing abstraction for platform and backend services used by Bharat Darshan. It ships as the `com.ixie.platformservices` package. Game code accesses typed interfaces through `IPlatformService.GetFeature<T>()`; concrete Firebase and native SDK details remain in provider implementations that live in optional assemblies.
+`PlatformServices` is the Unity-facing abstraction for platform and backend services. It ships as the `com.ixie.platformservices` package. Game code accesses typed interfaces through `IPlatformService.GetFeature<T>()`; concrete Firebase and native SDK details remain in provider implementations that live in optional assemblies.
 
 The production module currently provides:
 
@@ -609,10 +609,6 @@ Application integration code lives outside the module:
 Assets/IxieServices/Scripts/Services/
 |-- BootStrapper.cs
 `-- PlatformService.cs
-
-Assets/BharatDarshan/Scripts/
-|-- Login/LoginManager.cs
-`-- UI/Login/LoginSelectionUI.cs
 ```
 
 ## 12. Extension Rules

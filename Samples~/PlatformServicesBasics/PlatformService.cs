@@ -27,7 +27,7 @@ namespace PlatformServices.Samples
         [Tooltip("Enables both the local integrity gate and Firebase App Check. Disable only for projects/builds that intentionally do not use these protections.")]
         [SerializeField] private bool enableIntegrityCheck = true;
         [Tooltip("Expected application/package identifier used to reject builds with a different bundle ID. Find it in Project Settings > Player > Identification > Package Name for each target platform.")]
-        [SerializeField] private string expectedApplicationIdentifier = "com.letsgamenow.bharatdarshan";
+        [SerializeField] private string expectedApplicationIdentifier = "com.company.gamename";
         [Tooltip("Expected Android signing certificate SHA-256 fingerprint. Get it from the release/upload keystore certificate with keytool (keytool -list -v -keystore <keystore> -alias <alias>), then enter the SHA-256 fingerprint; colons and spaces are accepted.")]
         [SerializeField] private string expectedAndroidSha256Certificate;
         [Tooltip("Expected Android installer package name. For Google Play distribution this is usually com.android.vending; confirm the installer used by your target store/distribution channel.")]
@@ -49,9 +49,9 @@ namespace PlatformServices.Samples
 
         public IPlatformService Core => platformServiceCore;
         public IConsentService Consent => platformServiceCore?.GetFeature<IConsentService>();
-    #if PLATFORMSERVICES_FIREBASE_ENABLED
+#if PLATFORMSERVICES_FIREBASE_ENABLED
         public IFirebaseService Firebase => platformServiceCore?.GetFeature<IFirebaseService>();
-    #endif
+#endif
         public IAppCheckService AppCheck => platformServiceCore?.GetFeature<IAppCheckService>();
         public IAuthService Auth => platformServiceCore?.GetFeature<IAuthService>();
         public IIapService Iap => platformServiceCore?.GetFeature<IIapService>();
