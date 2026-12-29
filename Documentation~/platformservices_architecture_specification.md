@@ -80,7 +80,7 @@ The **Project Settings > Ixie Platform Services** page provides a main Firebase 
 
 Notes:
 
-- IAP does not depend on Firebase for receipt validation. Supply your own `IReceiptValidator` by overriding `PlatformService.CreateReceiptValidator()` (or passing `receiptValidator` to `CreateProduction`); when none is supplied and the Cloud Functions module is enabled, `FirebaseFunctionReceiptValidator` is used as the default. IAP still needs an `IAuthService` feature to bind purchases to a player.
+- IAP does not depend on Firebase for receipt validation. Supply your own `IReceiptValidator` by overriding `PlatformService.CreateReceiptValidator()` (or passing `receiptValidator` to `ConfigureIap`); when none is supplied and the Cloud Functions module is enabled, `FirebaseFunctionReceiptValidator` is used as the default. IAP still needs an `IAuthService` feature to bind purchases to a player.
 - The Firebase Auth assembly is an asmdef and cannot see script-source plugins that compile into `Assembly-CSharp`. The Google Sign-In and Play Games adapters (behind `GOOGLE_SIGN_IN` and `GOOGLE_PLAY_GAMES`) need those plugins as DLLs or asmdefs; if they are asmdefs, add them to the Firebase Auth asmdef references.
 - A project asmdef that uses module types directly (for example `FirebaseAuthService`) must reference that module's assembly. Code that only uses the core interfaces needs no extra references.
 
@@ -93,7 +93,7 @@ BootStrapper
 PlatformService (MonoBehaviour integration layer)
     |
     v
-ProductionPlatformServiceFactory.CreateProduction()
+new ProductionPlatformServiceFactory().Configure...().CreateProduction()
     |
     v
 PlatformServiceCore / IPlatformService
@@ -127,7 +127,25 @@ PlatformServiceCore / IPlatformService
                 `-- IReceiptValidator (developer-supplied, or FirebaseFunctionReceiptValidator by default)
 ```
 
-`CreateProduction(googleWebClientId, enableIntegrityCheck, integrityConfiguration, appCheckConfiguration, iapProductCatalog, receiptValidator)` builds a `PlatformServiceOptions` object, registers `IntegrityService` first when `enableIntegrityCheck` is true, and then runs every installer in `PlatformFeatureInstallerRegistry` in ascending `Order`. Installers receive the `IPlatformService` and the options; `PlatformServiceOptions.ReceiptValidator` carries the developer-supplied validator to the IAP installer; the Cloud Functions installer fills it with its own validator only when it is still null. There is no `enableIap` parameter: IAP is registered when the IAP assembly is enabled and `iapProductCatalog` is supplied (a missing catalog logs a warning and skips IAP).
+`ProductionPlatformServiceFactory` has one chainable method per configurable module. Each call is optional, so a project configures only the modules it enables:
+
+| Method | Module | When not called |
+|---|---|---|
+| `ConfigureIntegrity(enableIntegrityCheck, configuration)` | Integrity (also gates App Check) | Enabled, expecting `Application.identifier` |
+| `ConfigureAppCheck(configuration)` | Firebase App Check | Default `AppCheckConfiguration` |
+| `ConfigureAuth(googleWebClientId)` | Firebase Auth | No Google web client ID |
+| `ConfigureIap(productCatalog, receiptValidator)` | Unity IAP | No catalog, so IAP is skipped |
+
+The Firebase App, Firestore, and Cloud Functions modules take no configuration. A configuration for a disabled module is ignored.
+
+```csharp
+PlatformServiceCore platform = new ProductionPlatformServiceFactory()
+    .ConfigureAuth(googleWebClientId)
+    .ConfigureIap(iapProductCatalog)
+    .CreateProduction();
+```
+
+`CreateProduction()` builds a new `PlatformServiceOptions` object, registers `IntegrityService` first when the integrity check is enabled, and then runs every installer in `PlatformFeatureInstallerRegistry` in ascending `Order`. Installers receive the `IPlatformService` and the options; `PlatformServiceOptions.ReceiptValidator` carries the developer-supplied validator to the IAP installer; the Cloud Functions installer fills it with its own validator only when it is still null. There is no `enableIap` flag: IAP is registered when the IAP assembly is enabled and a catalog is supplied through `ConfigureIap` (a missing catalog logs a warning and skips IAP).
 
 When no Firebase assembly is compiled, only Integrity is registered by default, and `GetFeature<IAuthService>()` and similar calls return `null`; the same applies to the feature of any individual module that is disabled. When `enableIntegrityCheck` is false, both `IntegrityService` and `FirebaseAppCheckService` are omitted; Firebase and Auth remain registered.
 
@@ -268,7 +286,7 @@ Turning `enableIntegrityCheck` off skips both local checks and Firebase App Chec
 
 ### 5.3 In-App Purchasing
 
-Unity IAP is version 5.4.3 in this project. IAP is controlled by **Project Settings > Ixie Platform Services** (`PLATFORMSERVICES_IAP_ENABLED`); there is no runtime `enableIap` flag. When enabled, and an `IapProductCatalog` is passed to `CreateProduction`, `UnityIapPlatformFeatureInstaller` registers `UnityIapService` after Firebase Auth and App Check, using the validator from `PlatformServiceOptions.ReceiptValidator` (supplied through `PlatformService.CreateReceiptValidator()` or `CreateProduction`, falling back to the Cloud Functions validator when that module is enabled). It requires a valid `IapProductCatalog`, an initialized App Check service, and a signed-in player before purchases can start. Store connection failure is exposed through `IIapService.IsStoreReady` and `LastError` without failing the whole platform startup. Backend source and detailed setup instructions are in `functions/` and `Docs/iap-production-guide.md`; no Firebase project has been selected or deployed from this repository.
+Unity IAP is version 5.4.3 in this project. IAP is controlled by **Project Settings > Ixie Platform Services** (`PLATFORMSERVICES_IAP_ENABLED`); there is no runtime `enableIap` flag. When enabled, and an `IapProductCatalog` is passed to `ConfigureIap`, `UnityIapPlatformFeatureInstaller` registers `UnityIapService` after Firebase Auth and App Check, using the validator from `PlatformServiceOptions.ReceiptValidator` (supplied through `PlatformService.CreateReceiptValidator()` or `ConfigureIap`, falling back to the Cloud Functions validator when that module is enabled). It requires a valid `IapProductCatalog`, an initialized App Check service, and a signed-in player before purchases can start. Store connection failure is exposed through `IIapService.IsStoreReady` and `LastError` without failing the whole platform startup. Backend source and detailed setup instructions are in `functions/` and `Docs/iap-production-guide.md`; no Firebase project has been selected or deployed from this repository.
 
 Shloka tracks must be configured as store non-consumables. `IapProductCatalog` maps each canonical product ID to Apple/Google store IDs and one or more permanent entitlement IDs. The game checks `IIapService.HasEntitlement(entitlementId)` or listens to `EntitlementsChanged`; ownership is not inferred from local preferences or a client-only store callback.
 
@@ -441,7 +459,7 @@ This only deletes the Firebase Auth user. It does not currently provide a backen
 
 `autoLoadMainMenu` defaults to disabled so login navigation remains owned by `LoginManager`.
 
-`PlatformService` currently uses `ProductionPlatformServiceFactory.CreateProduction()` in all builds, including the Editor. The testing factory is used by tests, not by normal runtime startup. The serialized `enableIntegrityCheck` option is passed into the factory and controls registration of both Integrity and App Check.
+`PlatformService` currently uses `ProductionPlatformServiceFactory` in all builds, including the Editor. The testing factory is used by tests, not by normal runtime startup. The serialized `enableIntegrityCheck` option is passed into the factory and controls registration of both Integrity and App Check.
 
 ### 7.2 First Launch
 

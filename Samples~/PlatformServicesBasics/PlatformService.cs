@@ -76,10 +76,9 @@ namespace PlatformServices.Samples
 
         protected virtual async Task<bool> InitializePlatformServicesAsync(CancellationToken cancellationToken)
         {
-            platformServiceCore = ProductionPlatformServiceFactory.CreateProduction(
-                googleWebClientId,
-                enableIntegrityCheck,
-                new IntegrityConfiguration
+            // Each Configure call is optional; remove the ones for modules this project does not enable.
+            platformServiceCore = new ProductionPlatformServiceFactory()
+                .ConfigureIntegrity(enableIntegrityCheck, new IntegrityConfiguration
                 {
                     ExpectedApplicationIdentifier = expectedApplicationIdentifier,
                     ExpectedAndroidSha256Certificate = expectedAndroidSha256Certificate,
@@ -87,10 +86,11 @@ namespace PlatformServices.Samples
                     RequireAndroidSigningCertificate = requireAndroidSigningCertificate,
                     RequireAndroidInstallerPackage = requireAndroidInstallerPackage,
                     AllowDevelopmentBuild = allowDevelopmentBuild
-                },
-                new AppCheckConfiguration(),
-                iapProductCatalog,
-                CreateReceiptValidator());
+                })
+                .ConfigureAppCheck(new AppCheckConfiguration())
+                .ConfigureAuth(googleWebClientId)
+                .ConfigureIap(iapProductCatalog, CreateReceiptValidator())
+                .CreateProduction();
 
             bool initialized = await platformServiceCore.InitializeAsync(cancellationToken);
             if (!initialized)
