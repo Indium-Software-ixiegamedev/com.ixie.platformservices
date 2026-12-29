@@ -71,7 +71,7 @@ namespace PlatformServices.Samples
             initializationTask = InitializePlatformServicesAsync(cancellationTokenSource.Token);
         }
 
-        /// <summary>Override to supply the IAP receipt validator; returning null uses the Firebase default when Firebase is enabled.</summary>
+        /// <summary>Override to supply the IAP receipt validator; returning null uses the default when Firebase Cloud Functions is enabled.</summary>
         protected virtual IReceiptValidator CreateReceiptValidator() => null;
 
         protected virtual async Task<bool> InitializePlatformServicesAsync(CancellationToken cancellationToken)

@@ -30,7 +30,7 @@ namespace PlatformServices.Iap
 
             if (options.ReceiptValidator == null)
             {
-                Debug.LogError("[PlatformServices] IAP needs an IReceiptValidator; supply one through PlatformServiceOptions.ReceiptValidator (PlatformService.CreateReceiptValidator) or enable the Firebase integration for its default. IAP was not registered.");
+                Debug.LogError("[PlatformServices] IAP needs an IReceiptValidator; supply one through PlatformServiceOptions.ReceiptValidator (PlatformService.CreateReceiptValidator) or enable Firebase Cloud Functions for its default. IAP was not registered.");
                 return;
             }
 

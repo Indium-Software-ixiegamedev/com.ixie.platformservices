@@ -13,7 +13,7 @@ namespace PlatformServices.Production
         /// Creates the production platform composition. Integrity is registered first, then every installer
         /// contributed by an enabled optional assembly (Firebase, Unity IAP) in installer order.
         /// IAP is registered only when the IAP service is enabled in Project Settings, a catalog is supplied, and a receipt
-        /// validator is available (<paramref name="receiptValidator"/>, or the Firebase default when Firebase is enabled).
+        /// validator is available (<paramref name="receiptValidator"/>, or the default when Firebase Cloud Functions is enabled).
         /// </summary>
         public static PlatformServiceCore CreateProduction(string googleWebClientId = null, bool enableIntegrityCheck = true,
             IntegrityConfiguration integrityConfiguration = null,

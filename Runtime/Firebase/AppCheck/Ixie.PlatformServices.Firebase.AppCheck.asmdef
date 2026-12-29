@@ -1,0 +1,20 @@
+{
+    "name": "Ixie.PlatformServices.Firebase.AppCheck",
+    "rootNamespace": "PlatformServices.AppCheck",
+    "references": [
+        "Ixie.PlatformServices",
+        "Ixie.PlatformServices.Firebase"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "PLATFORMSERVICES_FIREBASE_ENABLED",
+        "PLATFORMSERVICES_FIREBASE_APPCHECK_ENABLED"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -2,8 +2,7 @@
     "name": "Ixie.PlatformServices.Firebase",
     "rootNamespace": "PlatformServices.Firebase",
     "references": [
-        "Ixie.PlatformServices",
-        "Firebase.Functions"
+        "Ixie.PlatformServices"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
