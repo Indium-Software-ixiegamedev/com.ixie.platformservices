@@ -48,12 +48,16 @@ This document describes the code that currently exists. Planned features are exp
 ```text
 ExternalPlugins/com.ixie.platformservices/
 |-- Runtime/                  Ixie.PlatformServices (core; no Firebase or Unity IAP references)
-|   |-- Firebase/             Ixie.PlatformServices.Firebase (optional; FirebaseApp only)
-|   |   |-- Auth/             Ixie.PlatformServices.Firebase.Auth (optional)
-|   |   |-- Firestore/        Ixie.PlatformServices.Firebase.Firestore (optional)
-|   |   |-- Functions/        Ixie.PlatformServices.Firebase.Functions (optional)
-|   |   `-- AppCheck/         Ixie.PlatformServices.Firebase.AppCheck (optional)
-|   `-- Iap/UnityIap/         Ixie.PlatformServices.UnityIap (optional)
+|   |-- Core/
+|   |-- ProductionPlatformService/
+|   `-- Services/
+|       |-- Firebase/         Ixie.PlatformServices.Firebase (optional; FirebaseApp only)
+|       |   |-- Auth/         Ixie.PlatformServices.Firebase.Auth (optional)
+|       |   |-- Firestore/    Ixie.PlatformServices.Firebase.Firestore (optional)
+|       |   |-- Functions/    Ixie.PlatformServices.Firebase.Functions (optional)
+|       |   `-- AppCheck/     Ixie.PlatformServices.Firebase.AppCheck (optional)
+|       |-- Iap/UnityIap/     Ixie.PlatformServices.UnityIap (optional)
+|       `-- PlatformService/  Ixie.PlatformServices.Integration (MonoBehaviour integration layer)
 |-- Editor/                   Ixie.PlatformServices.Editor (settings, SDK detection, test doubles)
 |-- Samples~/                 PlatformServicesBasics sample
 `-- Documentation~/           This document
@@ -174,7 +178,7 @@ public sealed class MyInstaller : IPlatformFeatureInstaller
 }
 ```
 
-The `PlatformServicesBasics` sample (Package Manager > Platform Services > Samples) demonstrates this, plus manual composition without `CreateProduction`. Code that touches Firebase types should be wrapped in `#if PLATFORMSERVICES_FIREBASE_ENABLED`.
+The `PlatformServicesBasics` sample (Package Manager > Platform Services > Samples) demonstrates this. The `PlatformService` MonoBehaviour is not part of the sample: it ships in `Runtime/Services/PlatformService/`, keeps the `PlatformServices.Samples` namespace, and has its own assembly so it can use the optional Firebase assembly. Code that touches Firebase types should be wrapped in `#if PLATFORMSERVICES_FIREBASE_ENABLED`.
 
 The project uses its existing `ServiceLocator` to expose the `PlatformService` MonoBehaviour to game systems. `PlatformServiceCore` itself remains a plain C# composition root and does not depend on the service locator.
 
@@ -523,7 +527,7 @@ platform.RegisterFeature(new FirestoreCloudSaveService(firebase));
 - Analytics
 - Push notifications
 
-`TestingPlatformServiceFactory.CreateDefault()` currently registers all of those except push notifications. The Firebase test double, `TestingFirebaseService`, lives in the Firebase assembly (`Runtime/Firebase/Testing/`, editor only) and is registered manually when needed.
+`TestingPlatformServiceFactory.CreateDefault()` currently registers all of those except push notifications. The Firebase test double, `TestingFirebaseService`, lives in the Firebase assembly (`Runtime/Services/Firebase/Testing/`, editor only) and is registered manually when needed.
 
 The editor tests cover:
 
@@ -576,57 +580,59 @@ ExternalPlugins/com.ixie.platformservices/
 |   |   `-- UnityPlatformServiceLogger.cs
 |   |-- ProductionPlatformService/
 |   |   `-- ProductionPlatformServiceFactory.cs
-|   |-- Integrity/
-|   |   |-- IIntegrityService.cs
-|   |   |-- IntegrityConfiguration.cs
-|   |   `-- IntegrityService.cs
-|   |-- Auth/IAuthService.cs
-|   |-- CloudSave/ICloudSaveService.cs
-|   |-- Consent/IConsentService.cs
-|   |-- AppCheck/
-|   |   |-- IAppCheckService.cs
-|   |   `-- AppCheckConfiguration.cs
-|   |-- Iap/
-|   |   |-- IIapService.cs
-|   |   |-- IReceiptValidator.cs
-|   |   |-- IapProductCatalog.cs
-|   |   `-- UnityIap/                            (Ixie.PlatformServices.UnityIap)
-|   |       |-- UnityIapPlatformFeatureInstaller.cs
-|   |       `-- UnityIapService.cs
-|   |-- RemoteConfig/IRemoteConfigService.cs
-|   |-- Analytics/IAnalyticsService.cs
-|   |-- Notifications/IPushNotificationService.cs
-|   `-- Firebase/                                (Ixie.PlatformServices.Firebase)
-|       |-- FirebasePlatformFeatureInstaller.cs
-|       |-- IFirebaseService.cs
-|       |-- FirebaseService.cs
-|       |-- Testing/TestingFirebaseService.cs    (editor only)
-|       |-- Auth/                                (Ixie.PlatformServices.Firebase.Auth)
-|       |   |-- FirebaseAuthFeatureInstaller.cs
-|       |   |-- FirebaseAuthService.cs
-|       |   |-- IFirebaseAuthProviderAdapter.cs
-|       |   |-- GoogleAccountAuthProviderAdapter.cs
-|       |   |-- GooglePlayGamesAuthProviderAdapter.cs
-|       |   `-- AppleAuthProviderAdapter.cs
-|       |-- Firestore/                           (Ixie.PlatformServices.Firebase.Firestore)
-|       |   |-- FirebaseFirestoreFeatureInstaller.cs
-|       |   `-- FirestoreCloudSaveService.cs
-|       |-- Functions/                           (Ixie.PlatformServices.Firebase.Functions)
-|       |   |-- FirebaseFunctionsFeatureInstaller.cs
-|       |   `-- FirebaseFunctionReceiptValidator.cs
-|       `-- AppCheck/                            (Ixie.PlatformServices.Firebase.AppCheck)
-|           |-- FirebaseAppCheckFeatureInstaller.cs
-|           |-- FirebaseAppCheckService.cs
-|           |-- IAppCheckProviderConfigurator.cs
-|           |-- ReflectionFirebaseAppCheckProviderConfigurator.cs
-|           `-- UnavailableAppCheckProviderConfigurator.cs
+|   `-- Services/
+|       |-- PlatformService/                     (Ixie.PlatformServices.Integration)
+|       |   `-- PlatformService.cs
+|       |-- Integrity/
+|       |   |-- IIntegrityService.cs
+|       |   |-- IntegrityConfiguration.cs
+|       |   `-- IntegrityService.cs
+|       |-- Auth/IAuthService.cs
+|       |-- CloudSave/ICloudSaveService.cs
+|       |-- Consent/IConsentService.cs
+|       |-- AppCheck/
+|       |   |-- IAppCheckService.cs
+|       |   `-- AppCheckConfiguration.cs
+|       |-- Iap/
+|       |   |-- IIapService.cs
+|       |   |-- IReceiptValidator.cs
+|       |   |-- IapProductCatalog.cs
+|       |   `-- UnityIap/                        (Ixie.PlatformServices.UnityIap)
+|       |       |-- UnityIapPlatformFeatureInstaller.cs
+|       |       `-- UnityIapService.cs
+|       |-- RemoteConfig/IRemoteConfigService.cs
+|       |-- Analytics/IAnalyticsService.cs
+|       |-- Notifications/IPushNotificationService.cs
+|       `-- Firebase/                            (Ixie.PlatformServices.Firebase)
+|           |-- FirebasePlatformFeatureInstaller.cs
+|           |-- IFirebaseService.cs
+|           |-- FirebaseService.cs
+|           |-- Testing/TestingFirebaseService.cs (editor only)
+|           |-- Auth/                            (Ixie.PlatformServices.Firebase.Auth)
+|           |   |-- FirebaseAuthFeatureInstaller.cs
+|           |   |-- FirebaseAuthService.cs
+|           |   |-- IFirebaseAuthProviderAdapter.cs
+|           |   |-- GoogleAccountAuthProviderAdapter.cs
+|           |   |-- GooglePlayGamesAuthProviderAdapter.cs
+|           |   `-- AppleAuthProviderAdapter.cs
+|           |-- Firestore/                       (Ixie.PlatformServices.Firebase.Firestore)
+|           |   |-- FirebaseFirestoreFeatureInstaller.cs
+|           |   `-- FirestoreCloudSaveService.cs
+|           |-- Functions/                       (Ixie.PlatformServices.Firebase.Functions)
+|           |   |-- FirebaseFunctionsFeatureInstaller.cs
+|           |   `-- FirebaseFunctionReceiptValidator.cs
+|           `-- AppCheck/                        (Ixie.PlatformServices.Firebase.AppCheck)
+|               |-- FirebaseAppCheckFeatureInstaller.cs
+|               |-- FirebaseAppCheckService.cs
+|               |-- IAppCheckProviderConfigurator.cs
+|               |-- ReflectionFirebaseAppCheckProviderConfigurator.cs
+|               `-- UnavailableAppCheckProviderConfigurator.cs
 |-- Editor/                                      (Ixie.PlatformServices.Editor)
 |   |-- Settings/
 |   |   |-- PlatformServicesDefines.cs
 |   |   `-- PlatformServicesSettingsProvider.cs
 |   `-- Testing/TestingPlatformServices.cs
 |-- Samples~/PlatformServicesBasics/
-|   |-- PlatformService.cs
 |   `-- ExampleFirebaseFeatureInstaller.cs
 `-- Documentation~/platformservices_architecture_specification.md
 ```
