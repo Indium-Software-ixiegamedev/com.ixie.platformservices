@@ -1,9 +1,9 @@
 {
-    "name": "Ixie.PlatformServices.Firebase",
+    "name": "Ixie.PlatformServices.Firebase.Firestore",
     "rootNamespace": "PlatformServices.Firebase",
     "references": [
         "Ixie.PlatformServices",
-        "Firebase.Functions"
+        "Ixie.PlatformServices.Firebase"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -12,7 +12,8 @@
     "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [
-        "PLATFORMSERVICES_FIREBASE_ENABLED"
+        "PLATFORMSERVICES_FIREBASE_ENABLED",
+        "PLATFORMSERVICES_FIREBASE_FIRESTORE_ENABLED"
     ],
     "versionDefines": [],
     "noEngineReferences": false

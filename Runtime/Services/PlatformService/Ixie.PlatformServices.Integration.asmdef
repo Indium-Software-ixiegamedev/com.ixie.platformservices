@@ -1,0 +1,17 @@
+{
+    "name": "Ixie.PlatformServices.Integration",
+    "rootNamespace": "PlatformServices.Samples",
+    "references": [
+        "Ixie.PlatformServices",
+        "Ixie.PlatformServices.Firebase"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

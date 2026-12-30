@@ -7,8 +7,12 @@ namespace PlatformServices.EditorSupport
 {
     internal static class PlatformServicesDefines
     {
-        /// <summary>Set manually from Project Settings to compile the Firebase platform services.</summary>
+        /// <summary>Set manually from Project Settings to compile FirebaseApp; required by every Firebase module.</summary>
         public const string FirebaseEnabled = "PLATFORMSERVICES_FIREBASE_ENABLED";
+        public const string FirebaseAuthEnabled = "PLATFORMSERVICES_FIREBASE_AUTH_ENABLED";
+        public const string FirebaseFirestoreEnabled = "PLATFORMSERVICES_FIREBASE_FIRESTORE_ENABLED";
+        public const string FirebaseFunctionsEnabled = "PLATFORMSERVICES_FIREBASE_FUNCTIONS_ENABLED";
+        public const string FirebaseAppCheckEnabled = "PLATFORMSERVICES_FIREBASE_APPCHECK_ENABLED";
         /// <summary>Set manually from Project Settings to compile the Unity IAP platform service.</summary>
         public const string IapEnabled = "PLATFORMSERVICES_IAP_ENABLED";
 

@@ -17,7 +17,7 @@ The production module currently provides:
 - Sequential feature initialization and reverse-order shutdown.
 - Injectable lifecycle and feature-failure logging.
 
-The module also contains a Firestore cloud-save implementation registered by the Firebase installer, interface definitions for future services, and editor-only test doubles. Firebase and Unity IAP code compiles only when the corresponding SDK is present and the feature is enabled in Project Settings (see section 3).
+The module also contains a Firestore cloud-save implementation, interface definitions for future services, and editor-only test doubles. Firebase App, each Firebase module, and Unity IAP compile only when enabled in Project Settings, and each needs its SDK imported (see section 3).
 
 This document describes the code that currently exists. Planned features are explicitly marked as such.
 
@@ -48,32 +48,45 @@ This document describes the code that currently exists. Planned features are exp
 ```text
 ExternalPlugins/com.ixie.platformservices/
 |-- Runtime/                  Ixie.PlatformServices (core; no Firebase or Unity IAP references)
-|   |-- Firebase/             Ixie.PlatformServices.Firebase (optional)
-|   `-- Iap/UnityIap/         Ixie.PlatformServices.UnityIap (optional)
+|   |-- Core/
+|   |-- ProductionPlatformService/
+|   `-- Services/
+|       |-- Firebase/         Ixie.PlatformServices.Firebase (optional; FirebaseApp only)
+|       |   |-- Auth/         Ixie.PlatformServices.Firebase.Auth (optional)
+|       |   |-- Firestore/    Ixie.PlatformServices.Firebase.Firestore (optional)
+|       |   |-- Functions/    Ixie.PlatformServices.Firebase.Functions (optional)
+|       |   `-- AppCheck/     Ixie.PlatformServices.Firebase.AppCheck (optional)
+|       |-- Iap/UnityIap/     Ixie.PlatformServices.UnityIap (optional)
+|       `-- PlatformService/  Ixie.PlatformServices.Integration (MonoBehaviour integration layer)
 |-- Editor/                   Ixie.PlatformServices.Editor (settings, SDK detection, test doubles)
 |-- Samples~/                 PlatformServicesBasics sample
 `-- Documentation~/           This document
 ```
 
-The core assembly contains the lifecycle, the feature interfaces (`IAuthService`, `IIapService`, `IAppCheckService`, and so on), `IapProductCatalog`, `IntegrityService`, and `ProductionPlatformServiceFactory`. It has no reference to Firebase or Unity IAP types. The two optional assemblies reference the core and contribute their features through installers.
+The core assembly contains the lifecycle, the feature interfaces (`IAuthService`, `IIapService`, `IAppCheckService`, and so on), `IapProductCatalog`, `IntegrityService`, and `ProductionPlatformServiceFactory`. It has no reference to Firebase or Unity IAP types. The optional assemblies reference the core and contribute their features through installers; the Firebase module assemblies also reference `Ixie.PlatformServices.Firebase`.
 
 ### 3.2 Enabling Optional Features
 
-Optional assemblies are controlled by scripting define symbols. An assembly compiles only when all of its constraint defines are set.
+Optional assemblies are controlled by scripting define symbols, all set from Project Settings. An assembly compiles only when all of its constraint defines are set.
 
-| Define | Set by | Meaning |
+| Assembly | Required defines (`PLATFORMSERVICES_` prefix) | Firebase package to import |
 | --- | --- | --- |
-| `PLATFORMSERVICES_FIREBASE_ENABLED` | Manually, in Project Settings | Compile the Firebase platform services |
-| `PLATFORMSERVICES_IAP_ENABLED` | Manually, in Project Settings | Compile the Unity IAP platform service |
+| `Ixie.PlatformServices.Firebase` | `FIREBASE_ENABLED` | FirebaseApp (included in every Firebase package) |
+| `Ixie.PlatformServices.Firebase.Auth` | `FIREBASE_ENABLED`, `FIREBASE_AUTH_ENABLED` | `FirebaseAuth.unitypackage` |
+| `Ixie.PlatformServices.Firebase.Firestore` | `FIREBASE_ENABLED`, `FIREBASE_FIRESTORE_ENABLED` | `FirebaseFirestore.unitypackage` |
+| `Ixie.PlatformServices.Firebase.Functions` | `FIREBASE_ENABLED`, `FIREBASE_FUNCTIONS_ENABLED` | `FirebaseFunctions.unitypackage` |
+| `Ixie.PlatformServices.Firebase.AppCheck` | `FIREBASE_ENABLED`, `FIREBASE_APPCHECK_ENABLED` | `FirebaseAppCheck.unitypackage` (accessed by reflection; needed at runtime on device) |
+| `Ixie.PlatformServices.UnityIap` | `IAP_ENABLED` | Unity IAP (`com.unity.purchasing`) |
 
-`Ixie.PlatformServices.Firebase` requires `PLATFORMSERVICES_FIREBASE_ENABLED`. `Ixie.PlatformServices.UnityIap` requires `PLATFORMSERVICES_IAP_ENABLED`. SDKs are not detected: enabling a toggle compiles the code, and compile errors appear if the Firebase SDK or Unity IAP package is not imported.
+SDKs are not detected: enabling a toggle compiles the code, and compile errors appear if a required SDK is not imported.
 
-The **Project Settings > Ixie Platform Services** page provides the two enable toggles. Changing a toggle updates the defines for the Standalone, Server, iOS, Android, and WebGL build targets and triggers a recompile. The two toggles are also saved to `ProjectSettings/IxiePlatformServices.json`, which should be committed. `PlatformServicesSettingsStore` re-applies that file to the defines on editor load and whenever the editor regains focus after the file changed (for example after a git pull), creating the file from the current defines if it is missing.
+The **Project Settings > Ixie Platform Services** page provides a main Firebase toggle, a toggle for each Firebase module (disabled while the main toggle is off), and the IAP toggle. Changing a toggle updates the defines for the Standalone, Server, iOS, Android, and WebGL build targets and triggers a recompile. The toggles are also saved to `ProjectSettings/IxiePlatformServices.json`, which should be committed. `PlatformServicesSettingsStore` re-applies that file to the defines on editor load and whenever the editor regains focus after the file changed (for example after a git pull), creating the file from the current defines if it is missing. A file saved before the module toggles existed, with Firebase enabled, is upgraded with all four modules enabled.
 
 Notes:
 
-- IAP does not depend on Firebase for receipt validation. Supply your own `IReceiptValidator` by overriding `PlatformService.CreateReceiptValidator()` (or passing `receiptValidator` to `CreateProduction`); when none is supplied and Firebase is enabled, `FirebaseFunctionReceiptValidator` is used as the default. IAP still needs an `IAuthService` feature to bind purchases to a player.
-- The Firebase assembly is an asmdef and cannot see script-source plugins that compile into `Assembly-CSharp`. The Google Sign-In and Play Games adapters (behind `GOOGLE_SIGN_IN` and `GOOGLE_PLAY_GAMES`) need those plugins as DLLs or asmdefs; if they are asmdefs, add them to the Firebase asmdef references.
+- IAP does not depend on Firebase for receipt validation. Supply your own `IReceiptValidator` by overriding `PlatformService.CreateReceiptValidator()` (or passing `receiptValidator` to `ConfigureIap`); when none is supplied and the Cloud Functions module is enabled, `FirebaseFunctionReceiptValidator` is used as the default. IAP still needs an `IAuthService` feature to bind purchases to a player.
+- The Firebase Auth assembly is an asmdef and cannot see script-source plugins that compile into `Assembly-CSharp`. The Google Sign-In and Play Games adapters (behind `GOOGLE_SIGN_IN` and `GOOGLE_PLAY_GAMES`) need those plugins as DLLs or asmdefs; if they are asmdefs, add them to the Firebase Auth asmdef references.
+- A project asmdef that uses module types directly (for example `FirebaseAuthService`) must reference that module's assembly. Code that only uses the core interfaces needs no extra references.
 
 ### 3.3 Composition
 
@@ -84,7 +97,7 @@ BootStrapper
 PlatformService (MonoBehaviour integration layer)
     |
     v
-ProductionPlatformServiceFactory.CreateProduction()
+new ProductionPlatformServiceFactory().Configure...().CreateProduction()
     |
     v
 PlatformServiceCore / IPlatformService
@@ -96,12 +109,20 @@ PlatformServiceCore / IPlatformService
     +-- PlatformFeatureInstallerRegistry installers, in Order:
         |
         +-- FirebasePlatformFeatureInstaller (Order 100)
-        |   +-- FirebaseService / IFirebaseService
-        |   +-- FirebaseAppCheckService / IAppCheckService   (when enableIntegrityCheck)
-        |   +-- FirebaseAuthService / IAuthService
-        |   |   +-- GoogleAccountAuthProviderAdapter
-        |   |   `-- AppleAuthProviderAdapter
-        |   +-- FirestoreCloudSaveService / ICloudSaveService
+        |   `-- FirebaseService / IFirebaseService
+        |
+        +-- FirebaseAppCheckFeatureInstaller (Order 110)
+        |   `-- FirebaseAppCheckService / IAppCheckService   (when enableIntegrityCheck)
+        |
+        +-- FirebaseAuthFeatureInstaller (Order 120)
+        |   `-- FirebaseAuthService / IAuthService
+        |       +-- GoogleAccountAuthProviderAdapter
+        |       `-- AppleAuthProviderAdapter
+        |
+        +-- FirebaseFirestoreFeatureInstaller (Order 130)
+        |   `-- FirestoreCloudSaveService / ICloudSaveService
+        |
+        +-- FirebaseFunctionsFeatureInstaller (Order 140)
         |   `-- publishes FirebaseFunctionReceiptValidator as options.ReceiptValidator (only if none was supplied)
         |
         `-- UnityIapPlatformFeatureInstaller (Order 200)
@@ -110,13 +131,31 @@ PlatformServiceCore / IPlatformService
                 `-- IReceiptValidator (developer-supplied, or FirebaseFunctionReceiptValidator by default)
 ```
 
-`CreateProduction(googleWebClientId, enableIntegrityCheck, integrityConfiguration, appCheckConfiguration, iapProductCatalog, receiptValidator)` builds a `PlatformServiceOptions` object, registers `IntegrityService` first when `enableIntegrityCheck` is true, and then runs every installer in `PlatformFeatureInstallerRegistry` in ascending `Order`. Installers receive the `IPlatformService` and the options; `PlatformServiceOptions.ReceiptValidator` carries the developer-supplied validator to the IAP installer; the Firebase installer fills it with its own validator only when it is still null. There is no `enableIap` parameter: IAP is registered when the IAP assembly is enabled and `iapProductCatalog` is supplied (a missing catalog logs a warning and skips IAP).
+`ProductionPlatformServiceFactory` has one chainable method per configurable module. Each call is optional, so a project configures only the modules it enables:
 
-When the Firebase assembly is not compiled, only Integrity is registered by default, and `GetFeature<IAuthService>()` and similar calls return `null`. When `enableIntegrityCheck` is false, both `IntegrityService` and `FirebaseAppCheckService` are omitted; Firebase and Auth remain registered.
+| Method | Module | When not called |
+|---|---|---|
+| `ConfigureIntegrity(enableIntegrityCheck, configuration)` | Integrity (also gates App Check) | Enabled, expecting `Application.identifier` |
+| `ConfigureAppCheck(configuration)` | Firebase App Check | Default `AppCheckConfiguration` |
+| `ConfigureAuth(googleWebClientId)` | Firebase Auth | No Google web client ID |
+| `ConfigureIap(productCatalog, receiptValidator)` | Unity IAP | No catalog, so IAP is skipped |
+
+The Firebase App, Firestore, and Cloud Functions modules take no configuration. A configuration for a disabled module is ignored.
+
+```csharp
+PlatformServiceCore platform = new ProductionPlatformServiceFactory()
+    .ConfigureAuth(googleWebClientId)
+    .ConfigureIap(iapProductCatalog)
+    .CreateProduction();
+```
+
+`CreateProduction()` builds a new `PlatformServiceOptions` object, registers `IntegrityService` first when the integrity check is enabled, and then runs every installer in `PlatformFeatureInstallerRegistry` in ascending `Order`. Installers receive the `IPlatformService` and the options; `PlatformServiceOptions.ReceiptValidator` carries the developer-supplied validator to the IAP installer; the Cloud Functions installer fills it with its own validator only when it is still null. There is no `enableIap` flag: IAP is registered when the IAP assembly is enabled and a catalog is supplied through `ConfigureIap` (a missing catalog logs a warning and skips IAP).
+
+When no Firebase assembly is compiled, only Integrity is registered by default, and `GetFeature<IAuthService>()` and similar calls return `null`; the same applies to the feature of any individual module that is disabled. When `enableIntegrityCheck` is false, both `IntegrityService` and `FirebaseAppCheckService` are omitted; Firebase and Auth remain registered.
 
 The optional assemblies register their installers at load time (`[RuntimeInitializeOnLoadMethod]`, plus `[InitializeOnLoadMethod]` in the Editor), so the core never references them. `PlatformFeatureInstallerRegistry.Register` replaces an existing installer of the same type.
 
-Registration order is initialization order. Integrity must be registered first, Firebase before App Check, and App Check before services that make protected Firebase requests. Installer `Order` values (100 for Firebase, 200 for IAP) preserve that sequence; custom installers can pick an order between them.
+Registration order is initialization order. Integrity must be registered first, Firebase before App Check, and App Check before services that make protected Firebase requests. Installer `Order` values (100 for Firebase App, 110-140 for its modules, 200 for IAP) preserve that sequence; custom installers can pick an order between them.
 
 ### 3.4 Custom Installers
 
@@ -125,7 +164,7 @@ Project-specific features can join the composition without editing the package b
 ```csharp
 public sealed class MyInstaller : IPlatformFeatureInstaller
 {
-    public int Order => 150; // after Firebase (100), before IAP (200)
+    public int Order => 150; // after Firebase (100-140), before IAP (200)
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void Register() => PlatformFeatureInstallerRegistry.Register(new MyInstaller());
@@ -139,7 +178,7 @@ public sealed class MyInstaller : IPlatformFeatureInstaller
 }
 ```
 
-The `PlatformServicesBasics` sample (Package Manager > Platform Services > Samples) demonstrates this, plus manual composition without `CreateProduction`. Code that touches Firebase types should be wrapped in `#if PLATFORMSERVICES_FIREBASE_ENABLED`.
+The `PlatformServicesBasics` sample (Package Manager > Platform Services > Samples) demonstrates this. The `PlatformService` MonoBehaviour is not part of the sample: it ships in `Runtime/Services/PlatformService/`, keeps the `PlatformServices.Samples` namespace, and has its own assembly so it can use the optional Firebase assembly. Code that touches Firebase types should be wrapped in `#if PLATFORMSERVICES_FIREBASE_ENABLED`.
 
 The project uses its existing `ServiceLocator` to expose the `PlatformService` MonoBehaviour to game systems. `PlatformServiceCore` itself remains a plain C# composition root and does not depend on the service locator.
 
@@ -245,13 +284,13 @@ Turning `enableIntegrityCheck` off skips both local checks and Firebase App Chec
 
 ### 5.2 Firebase App Check
 
-`FirebaseAppCheckService` is registered after `FirebaseService` and before Firebase Auth, and only when `enableIntegrityCheck` is true. It uses `IAppCheckProviderConfigurator`; the Firebase installer selects Play Integrity on Android and App Attest on iOS. The provider factory type names are defined in the installer and can be overridden through `AppCheckConfiguration.AndroidProviderFactoryTypeName` and `IosProviderFactoryTypeName` (both `null` by default in the core). `ReflectionFirebaseAppCheckProviderConfigurator` resolves Firebase provider types and methods at runtime, so the Firebase App Check SDK/provider assembly must be present and the configured type names must match that SDK version. Device initialization fails if provider configuration is unavailable. Editor configuration may be allowed by `AppCheckConfiguration.AllowUnconfiguredInEditor`.
+`FirebaseAppCheckService` is registered after `FirebaseService` and before Firebase Auth, and only when the App Check module is enabled and `enableIntegrityCheck` is true. It uses `IAppCheckProviderConfigurator`; `FirebaseAppCheckFeatureInstaller` selects Play Integrity on Android and App Attest on iOS. The provider factory type names are defined in the installer and can be overridden through `AppCheckConfiguration.AndroidProviderFactoryTypeName` and `IosProviderFactoryTypeName` (both `null` by default in the core). `ReflectionFirebaseAppCheckProviderConfigurator` resolves Firebase provider types and methods at runtime, so the Firebase App Check SDK/provider assembly must be present and the configured type names must match that SDK version. Device initialization fails if provider configuration is unavailable. Editor configuration may be allowed by `AppCheckConfiguration.AllowUnconfiguredInEditor`.
 
 `GetTokenAsync()` retrieves a Firebase App Check token after successful initialization. Provider setup and token retrieval do not by themselves enforce App Check: enforcement must also be enabled for each Firebase product/backend, and security rules and server-side authorization remain required. Reflection can be removed once the project makes a compatible provider SDK a mandatory compile-time dependency and the implementation is changed to direct typed API calls.
 
 ### 5.3 In-App Purchasing
 
-Unity IAP is version 5.4.3 in this project. IAP is controlled by **Project Settings > Ixie Platform Services** (`PLATFORMSERVICES_IAP_ENABLED`); there is no runtime `enableIap` flag. When enabled, and an `IapProductCatalog` is passed to `CreateProduction`, `UnityIapPlatformFeatureInstaller` registers `UnityIapService` after Firebase Auth and App Check, using the validator from `PlatformServiceOptions.ReceiptValidator` (supplied through `PlatformService.CreateReceiptValidator()` or `CreateProduction`, falling back to the Firebase validator when Firebase is enabled). It requires a valid `IapProductCatalog`, an initialized App Check service, and a signed-in player before purchases can start. Store connection failure is exposed through `IIapService.IsStoreReady` and `LastError` without failing the whole platform startup. Backend source and detailed setup instructions are in `functions/` and `Docs/iap-production-guide.md`; no Firebase project has been selected or deployed from this repository.
+Unity IAP is version 5.4.3 in this project. IAP is controlled by **Project Settings > Ixie Platform Services** (`PLATFORMSERVICES_IAP_ENABLED`); there is no runtime `enableIap` flag. When enabled, and an `IapProductCatalog` is passed to `ConfigureIap`, `UnityIapPlatformFeatureInstaller` registers `UnityIapService` after Firebase Auth and App Check, using the validator from `PlatformServiceOptions.ReceiptValidator` (supplied through `PlatformService.CreateReceiptValidator()` or `ConfigureIap`, falling back to the Cloud Functions validator when that module is enabled). It requires a valid `IapProductCatalog`, an initialized App Check service, and a signed-in player before purchases can start. Store connection failure is exposed through `IIapService.IsStoreReady` and `LastError` without failing the whole platform startup. Backend source and detailed setup instructions are in `functions/` and `Docs/iap-production-guide.md`; no Firebase project has been selected or deployed from this repository.
 
 Shloka tracks must be configured as store non-consumables. `IapProductCatalog` maps each canonical product ID to Apple/Google store IDs and one or more permanent entitlement IDs. The game checks `IIapService.HasEntitlement(entitlementId)` or listens to `EntitlementsChanged`; ownership is not inferred from local preferences or a client-only store callback.
 
@@ -424,7 +463,7 @@ This only deletes the Firebase Auth user. It does not currently provide a backen
 
 `autoLoadMainMenu` defaults to disabled so login navigation remains owned by `LoginManager`.
 
-`PlatformService` currently uses `ProductionPlatformServiceFactory.CreateProduction()` in all builds, including the Editor. The testing factory is used by tests, not by normal runtime startup. The serialized `enableIntegrityCheck` option is passed into the factory and controls registration of both Integrity and App Check.
+`PlatformService` currently uses `ProductionPlatformServiceFactory` in all builds, including the Editor. The testing factory is used by tests, not by normal runtime startup. The serialized `enableIntegrityCheck` option is passed into the factory and controls registration of both Integrity and App Check.
 
 ### 7.2 First Launch
 
@@ -457,7 +496,7 @@ The stored login type is a navigation hint, not an authentication credential.
 
 ## 8. Cloud Save
 
-`FirestoreCloudSaveService` is registered by `FirebasePlatformFeatureInstaller` after Firebase Auth, so it is available through `GetFeature<ICloudSaveService>()` whenever the Firebase assembly is enabled.
+`FirestoreCloudSaveService` is registered by `FirebaseFirestoreFeatureInstaller` after Firebase Auth, so it is available through `GetFeature<ICloudSaveService>()` whenever the Firestore module is enabled.
 
 It supports:
 
@@ -488,14 +527,14 @@ platform.RegisterFeature(new FirestoreCloudSaveService(firebase));
 - Analytics
 - Push notifications
 
-`TestingPlatformServiceFactory.CreateDefault()` currently registers all of those except push notifications. The Firebase test double, `TestingFirebaseService`, lives in the Firebase assembly (`Runtime/Firebase/Testing/`, editor only) and is registered manually when needed.
+`TestingPlatformServiceFactory.CreateDefault()` currently registers all of those except push notifications. The Firebase test double, `TestingFirebaseService`, lives in the Firebase assembly (`Runtime/Services/Firebase/Testing/`, editor only) and is registered manually when needed.
 
 The editor tests cover:
 
 - Successful feature initialization.
 - Cancellation propagation.
 - Optional feature registration and lookup through `GetFeature<T>()`.
-- Production factory registration of Firebase Authentication (through the Firebase installer).
+- Production factory registration of Firebase Authentication (through its installer).
 - Feature names when initialization returns `false`.
 - Feature names and exceptions when initialization throws.
 
@@ -541,50 +580,59 @@ ExternalPlugins/com.ixie.platformservices/
 |   |   `-- UnityPlatformServiceLogger.cs
 |   |-- ProductionPlatformService/
 |   |   `-- ProductionPlatformServiceFactory.cs
-|   |-- Integrity/
-|   |   |-- IIntegrityService.cs
-|   |   |-- IntegrityConfiguration.cs
-|   |   `-- IntegrityService.cs
-|   |-- Auth/IAuthService.cs
-|   |-- CloudSave/ICloudSaveService.cs
-|   |-- Consent/IConsentService.cs
-|   |-- AppCheck/
-|   |   |-- IAppCheckService.cs
-|   |   `-- AppCheckConfiguration.cs
-|   |-- Iap/
-|   |   |-- IIapService.cs
-|   |   |-- IReceiptValidator.cs
-|   |   |-- IapProductCatalog.cs
-|   |   `-- UnityIap/                            (Ixie.PlatformServices.UnityIap)
-|   |       |-- UnityIapPlatformFeatureInstaller.cs
-|   |       `-- UnityIapService.cs
-|   |-- RemoteConfig/IRemoteConfigService.cs
-|   |-- Analytics/IAnalyticsService.cs
-|   |-- Notifications/IPushNotificationService.cs
-|   `-- Firebase/                                (Ixie.PlatformServices.Firebase)
-|       |-- FirebasePlatformFeatureInstaller.cs
-|       |-- IFirebaseService.cs
-|       |-- FirebaseService.cs
-|       |-- FirebaseAuthService.cs
-|       |-- IFirebaseAuthProviderAdapter.cs
-|       |-- GoogleAccountAuthProviderAdapter.cs
-|       |-- GooglePlayGamesAuthProviderAdapter.cs
-|       |-- AppleAuthProviderAdapter.cs
-|       |-- FirestoreCloudSaveService.cs
+|   `-- Services/
+|       |-- PlatformService/                     (Ixie.PlatformServices.Integration)
+|       |   `-- PlatformService.cs
+|       |-- Integrity/
+|       |   |-- IIntegrityService.cs
+|       |   |-- IntegrityConfiguration.cs
+|       |   `-- IntegrityService.cs
+|       |-- Auth/IAuthService.cs
+|       |-- CloudSave/ICloudSaveService.cs
+|       |-- Consent/IConsentService.cs
 |       |-- AppCheck/
-|       |   |-- FirebaseAppCheckService.cs
-|       |   |-- IAppCheckProviderConfigurator.cs
-|       |   |-- ReflectionFirebaseAppCheckProviderConfigurator.cs
-|       |   `-- UnavailableAppCheckProviderConfigurator.cs
-|       |-- Iap/FirebaseFunctionReceiptValidator.cs
-|       `-- Testing/TestingFirebaseService.cs    (editor only)
+|       |   |-- IAppCheckService.cs
+|       |   `-- AppCheckConfiguration.cs
+|       |-- Iap/
+|       |   |-- IIapService.cs
+|       |   |-- IReceiptValidator.cs
+|       |   |-- IapProductCatalog.cs
+|       |   `-- UnityIap/                        (Ixie.PlatformServices.UnityIap)
+|       |       |-- UnityIapPlatformFeatureInstaller.cs
+|       |       `-- UnityIapService.cs
+|       |-- RemoteConfig/IRemoteConfigService.cs
+|       |-- Analytics/IAnalyticsService.cs
+|       |-- Notifications/IPushNotificationService.cs
+|       `-- Firebase/                            (Ixie.PlatformServices.Firebase)
+|           |-- FirebasePlatformFeatureInstaller.cs
+|           |-- IFirebaseService.cs
+|           |-- FirebaseService.cs
+|           |-- Testing/TestingFirebaseService.cs (editor only)
+|           |-- Auth/                            (Ixie.PlatformServices.Firebase.Auth)
+|           |   |-- FirebaseAuthFeatureInstaller.cs
+|           |   |-- FirebaseAuthService.cs
+|           |   |-- IFirebaseAuthProviderAdapter.cs
+|           |   |-- GoogleAccountAuthProviderAdapter.cs
+|           |   |-- GooglePlayGamesAuthProviderAdapter.cs
+|           |   `-- AppleAuthProviderAdapter.cs
+|           |-- Firestore/                       (Ixie.PlatformServices.Firebase.Firestore)
+|           |   |-- FirebaseFirestoreFeatureInstaller.cs
+|           |   `-- FirestoreCloudSaveService.cs
+|           |-- Functions/                       (Ixie.PlatformServices.Firebase.Functions)
+|           |   |-- FirebaseFunctionsFeatureInstaller.cs
+|           |   `-- FirebaseFunctionReceiptValidator.cs
+|           `-- AppCheck/                        (Ixie.PlatformServices.Firebase.AppCheck)
+|               |-- FirebaseAppCheckFeatureInstaller.cs
+|               |-- FirebaseAppCheckService.cs
+|               |-- IAppCheckProviderConfigurator.cs
+|               |-- ReflectionFirebaseAppCheckProviderConfigurator.cs
+|               `-- UnavailableAppCheckProviderConfigurator.cs
 |-- Editor/                                      (Ixie.PlatformServices.Editor)
 |   |-- Settings/
 |   |   |-- PlatformServicesDefines.cs
 |   |   `-- PlatformServicesSettingsProvider.cs
 |   `-- Testing/TestingPlatformServices.cs
 |-- Samples~/PlatformServicesBasics/
-|   |-- PlatformService.cs
 |   `-- ExampleFirebaseFeatureInstaller.cs
 `-- Documentation~/platformservices_architecture_specification.md
 ```

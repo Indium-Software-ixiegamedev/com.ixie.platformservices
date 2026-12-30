@@ -21,27 +21,27 @@ namespace PlatformServices.Samples
     public class PlatformService : MonoBehaviour
     {
         [Header("Authentication")]
-        [SerializeField] private string googleWebClientId;
+        [SerializeField] protected string googleWebClientId;
 
         [Header("Integrity")]
         [Tooltip("Enables both the local integrity gate and Firebase App Check. Disable only for projects/builds that intentionally do not use these protections.")]
-        [SerializeField] private bool enableIntegrityCheck = true;
+        [SerializeField] protected bool enableIntegrityCheck = true;
         [Tooltip("Expected application/package identifier used to reject builds with a different bundle ID. Find it in Project Settings > Player > Identification > Package Name for each target platform.")]
-        [SerializeField] private string expectedApplicationIdentifier = "com.company.gamename";
+        [SerializeField] protected string expectedApplicationIdentifier = "com.company.gamename";
         [Tooltip("Expected Android signing certificate SHA-256 fingerprint. Get it from the release/upload keystore certificate with keytool (keytool -list -v -keystore <keystore> -alias <alias>), then enter the SHA-256 fingerprint; colons and spaces are accepted.")]
-        [SerializeField] private string expectedAndroidSha256Certificate;
+        [SerializeField] protected string expectedAndroidSha256Certificate;
         [Tooltip("Expected Android installer package name. For Google Play distribution this is usually com.android.vending; confirm the installer used by your target store/distribution channel.")]
-        [SerializeField] private string expectedAndroidInstallerPackage;
+        [SerializeField] protected string expectedAndroidInstallerPackage;
         [Tooltip("When enabled, startup fails unless the installed Android app's signing certificate matches the SHA-256 fingerprint above. Requires the fingerprint to be configured.")]
-        [SerializeField] private bool requireAndroidSigningCertificate;
+        [SerializeField] protected bool requireAndroidSigningCertificate;
         [Tooltip("When enabled, startup fails unless Android reports the installer package above. Sideloaded installs commonly have no installer package.")]
-        [SerializeField] private bool requireAndroidInstallerPackage;
+        [SerializeField] protected bool requireAndroidInstallerPackage;
         [Tooltip("Allows builds made with Unity's Development Build option. Leave disabled for production distribution.")]
-        [SerializeField] private bool allowDevelopmentBuild;
+        [SerializeField] protected bool allowDevelopmentBuild;
 
         [Header("In-App Purchasing")]
         [Tooltip("Catalog of canonical product IDs, platform store SKUs, and backend-owned entitlement IDs. Game-facing IAPProductDataSO IDs must match each catalog canonical ProductId.")]
-        [SerializeField] private IapProductCatalog iapProductCatalog;
+        [SerializeField] protected IapProductCatalog iapProductCatalog;
 
         protected PlatformServiceCore platformServiceCore;
         protected CancellationTokenSource cancellationTokenSource;
@@ -71,15 +71,14 @@ namespace PlatformServices.Samples
             initializationTask = InitializePlatformServicesAsync(cancellationTokenSource.Token);
         }
 
-        /// <summary>Override to supply the IAP receipt validator; returning null uses the Firebase default when Firebase is enabled.</summary>
+        /// <summary>Override to supply the IAP receipt validator; returning null uses the default when Firebase Cloud Functions is enabled.</summary>
         protected virtual IReceiptValidator CreateReceiptValidator() => null;
 
         protected virtual async Task<bool> InitializePlatformServicesAsync(CancellationToken cancellationToken)
         {
-            platformServiceCore = ProductionPlatformServiceFactory.CreateProduction(
-                googleWebClientId,
-                enableIntegrityCheck,
-                new IntegrityConfiguration
+            // Each Configure call is optional; remove the ones for modules this project does not enable.
+            platformServiceCore = new ProductionPlatformServiceFactory()
+                .ConfigureIntegrity(enableIntegrityCheck, new IntegrityConfiguration
                 {
                     ExpectedApplicationIdentifier = expectedApplicationIdentifier,
                     ExpectedAndroidSha256Certificate = expectedAndroidSha256Certificate,
@@ -87,10 +86,11 @@ namespace PlatformServices.Samples
                     RequireAndroidSigningCertificate = requireAndroidSigningCertificate,
                     RequireAndroidInstallerPackage = requireAndroidInstallerPackage,
                     AllowDevelopmentBuild = allowDevelopmentBuild
-                },
-                new AppCheckConfiguration(),
-                iapProductCatalog,
-                CreateReceiptValidator());
+                })
+                .ConfigureAppCheck(new AppCheckConfiguration())
+                .ConfigureAuth(googleWebClientId)
+                .ConfigureIap(iapProductCatalog, CreateReceiptValidator())
+                .CreateProduction();
 
             bool initialized = await platformServiceCore.InitializeAsync(cancellationToken);
             if (!initialized)

@@ -19,6 +19,10 @@ namespace PlatformServices.EditorSupport
         private sealed class SettingsData
         {
             public bool firebaseEnabled;
+            public bool firebaseAuthEnabled;
+            public bool firebaseFirestoreEnabled;
+            public bool firebaseFunctionsEnabled;
+            public bool firebaseAppCheckEnabled;
             public bool iapEnabled;
         }
 
@@ -40,6 +44,10 @@ namespace PlatformServices.EditorSupport
             SettingsData current = new SettingsData
             {
                 firebaseEnabled = PlatformServicesDefines.IsDefined(PlatformServicesDefines.FirebaseEnabled),
+                firebaseAuthEnabled = PlatformServicesDefines.IsDefined(PlatformServicesDefines.FirebaseAuthEnabled),
+                firebaseFirestoreEnabled = PlatformServicesDefines.IsDefined(PlatformServicesDefines.FirebaseFirestoreEnabled),
+                firebaseFunctionsEnabled = PlatformServicesDefines.IsDefined(PlatformServicesDefines.FirebaseFunctionsEnabled),
+                firebaseAppCheckEnabled = PlatformServicesDefines.IsDefined(PlatformServicesDefines.FirebaseAppCheckEnabled),
                 iapEnabled = PlatformServicesDefines.IsDefined(PlatformServicesDefines.IapEnabled)
             };
 
@@ -62,10 +70,12 @@ namespace PlatformServices.EditorSupport
             if (!force && SessionState.GetString(AppliedStampKey, string.Empty) == CurrentStamp())
                 return;
 
+            string json;
             SettingsData saved;
             try
             {
-                saved = JsonUtility.FromJson<SettingsData>(File.ReadAllText(FilePath));
+                json = File.ReadAllText(FilePath);
+                saved = JsonUtility.FromJson<SettingsData>(json);
             }
             catch (Exception exception)
             {
@@ -76,9 +86,26 @@ namespace PlatformServices.EditorSupport
             if (saved == null)
                 return;
 
+            // Before the per-module toggles existed, the Firebase toggle enabled every module.
+            bool isLegacyFile = !json.Contains(nameof(SettingsData.firebaseAuthEnabled));
+            if (isLegacyFile && saved.firebaseEnabled)
+            {
+                saved.firebaseAuthEnabled = true;
+                saved.firebaseFirestoreEnabled = true;
+                saved.firebaseFunctionsEnabled = true;
+                saved.firebaseAppCheckEnabled = true;
+            }
+
             PlatformServicesDefines.SetDefined(PlatformServicesDefines.FirebaseEnabled, saved.firebaseEnabled);
+            PlatformServicesDefines.SetDefined(PlatformServicesDefines.FirebaseAuthEnabled, saved.firebaseAuthEnabled);
+            PlatformServicesDefines.SetDefined(PlatformServicesDefines.FirebaseFirestoreEnabled, saved.firebaseFirestoreEnabled);
+            PlatformServicesDefines.SetDefined(PlatformServicesDefines.FirebaseFunctionsEnabled, saved.firebaseFunctionsEnabled);
+            PlatformServicesDefines.SetDefined(PlatformServicesDefines.FirebaseAppCheckEnabled, saved.firebaseAppCheckEnabled);
             PlatformServicesDefines.SetDefined(PlatformServicesDefines.IapEnabled, saved.iapEnabled);
             RememberApplied();
+
+            if (isLegacyFile)
+                SaveCurrent();
         }
 
         private static void RememberApplied()
